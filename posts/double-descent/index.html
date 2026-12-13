@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When More Data, More Training, and Bigger Models Hurt Generalization</title>
+<meta name="claude:search" content="An interactive blog post on double descent in machine learning. A rotatable 3D surface of test error fills the background; readers guess first, then drag sliders to grow a model, add data and train longer, and check the result on real handwritten digits. Dark warm long-form explainer with live charts and 3D plots.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@600;700&display=swap">
+<link rel="stylesheet" href="../../assets/style.css?v=19">
+</head>
+<body>
+
+<header class="hero">
+  <div id="hero3d"></div>
+  <p class="bgcap">Background: test error on handwritten digits by network width and dataset size. Drag to rotate.</p>
+  <div class="hero-text"><div class="wide">
+    <h1>When More Data, More Training, and Bigger Models Hurt Generalization</h1>
+    <p class="lede">Three experiments where adding something makes a model worse.</p>
+    <p class="meta">Jeongyoon Ko · December 13, 2026</p>
+  </div></div>
+</header>
+
+<div class="page">
+<aside class="side" aria-label="Contents"><ol>
+  <li><a href="#s0"><b>00</b>The map</a></li>
+  <li><a href="#s1"><b>01</b>Model size</a></li>
+  <li><a href="#s2"><b>02</b>More data</a></li>
+  <li><a href="#s3"><b>03</b>Training longer</a></li>
+  <li><a href="#s4"><b>04</b>Why p = n</a></li>
+  <li><a href="#s5"><b>05</b>Real data</a></li>
+  <li><a href="#s6"><b>06</b>Conclusion</a></li>
+  <li><a href="#refs"><b>··</b>References</a></li>
+</ol></aside>
+<main>
+<section id="s0" class="col">
+  <h2 class="sh"><span class="big">00</span><span>The map</span></h2>
+  <nav class="map" aria-label="Contents"><ol>
+    <li><a href="#s1"><b>01</b>Making the model bigger</a></li>
+    <li><a href="#s2"><b>02</b>Adding more data</a></li>
+    <li><a href="#s3"><b>03</b>Training longer</a></li>
+    <li><a href="#s4"><b>04</b>Why p = n is the worst place</a></li>
+    <li><a href="#s5"><b>05</b>On real data</a></li>
+    <li><a href="#s6"><b>06</b>Conclusion</a></li>
+  </ol></nav>
+  <p style="margin-top:28px">Bigger models have more capacity and can represent more features, so they are expected to generalize better. Yet a very large model is rarely trained on a small dataset, because it overfits. Does more data fix that? Not necessarily. If the data varies a lot, the model may struggle to find what the examples have in common. And with enough data and a large enough model, does training forever reach the best solution? The final weights might not be the best ones. The loss may be bouncing, or the model may have overfit. That is why the best checkpoint is usually saved.</p>
+  <p>So there are three things that can limit generalization. They are dataset size, training time and model size. Each one gets a small experiment below. Try guessing the result before moving each slider.</p>
+  <p>The first experiments use a simple curve-fitting model. It fits <span class="math">n</span> noisy points with <span class="math">p</span> features, which are sines and cosines with the higher frequencies scaled down. When <span class="math">p</span> is larger than <span class="math">n</span>, many curves go through every point, and the model picks the one with the smallest weights. Gradient descent started from zero ends up at that same curve.</p>
+  <figure class="card"><p class="formula">f(x) = w<sub>1</sub>·φ<sub>1</sub>(x) + w<sub>2</sub>·φ<sub>2</sub>(x) + … + w<sub>p</sub>·φ<sub>p</sub>(x)</p><canvas id="cardA"></canvas>
+    <figcaption>Each feature φ is a fixed wave. Training only chooses the weights w, and the model’s curve is their weighted sum.</figcaption></figure>
+
+
+</section>
+<hr class="sep">
+<section id="s1" class="col">
+  <h2 class="sh"><span class="big">01</span><span>Making the model bigger</span></h2>
+  <div class="aside guess"><span class="lab">Guess first</span><p>With 40 training points, which gives the lowest test error, 12 features, 40, or 400?</p></div>
+</section>
+<div class="wide"><figure>
+  <div class="widget" id="w1">
+    <div class="controls"><button class="btn" id="w1play">▶ Play</button><div class="ctrl"><label for="w1p">features p</label><input id="w1p" type="range" min="0" max="1000" value="0"><output id="w1p-o">2</output></div></div>
+    <div class="two">
+      <div class="cv"><p class="ttl">The fit (n = 40)</p><canvas id="w1fit"></canvas>
+        <div class="legend"><span><i style="background:var(--test)"></i>model</span><span><i class="dash" style="border-color:var(--ink3)"></i>true function</span><span><i class="dot" style="background:var(--train)"></i>training points</span></div></div>
+      <div class="cv"><p class="ttl">Error, drawn as you drag (median of 8 datasets)</p><canvas id="w1err"></canvas><div class="tip" id="w1tip"></div>
+        <div class="legend"><span><i style="background:var(--test)"></i>test</span><span><i class="dash" style="border-color:var(--train)"></i>train</span></div></div>
+    </div>
+    <div class="read" id="w1read"></div>
+  </div>
+</figure></div>
+<section class="col">
+  <p>Test error rises as <span class="math">p</span> gets close to 40 and drops again after it. Around <span class="math">p = n</span> the train error hits zero and the curve swings wildly between the points. At 400 features the curve also goes through every point, but it is smooth, and its test error ends up slightly lower than the best small model. This fall, rise and second fall is called <strong>double descent</strong> (Belkin et al., 2019).</p>
+</section>
+
+<hr class="sep">
+<section id="s2" class="col">
+  <h2 class="sh"><span class="big">02</span><span>Adding more data</span></h2>
+  <div class="aside guess"><span class="lab">Guess first</span><p>Fix the model at 60 features and add points one at a time, from 10 to 200. Does each new point help?</p></div>
+</section>
+<div class="wide"><figure>
+  <div class="widget" id="w2">
+    <div class="controls"><button class="btn" id="w2play">▶ Play</button><div class="ctrl"><label for="w2n">samples n</label><input id="w2n" type="range" min="10" max="200" value="10"><output id="w2n-o">10</output></div></div>
+    <div class="two">
+      <div class="cv"><p class="ttl">The fit (p = 60)</p><canvas id="w2fit"></canvas></div>
+      <div class="cv"><p class="ttl">Test error so far (median of 6 datasets)</p><canvas id="w2err"></canvas><div class="tip" id="w2tip"></div></div>
+    </div>
+    <div class="read" id="w2read"></div>
+  </div>
+</figure></div>
+<section class="col">
+  <p>Between about 30 and 100 points, adding data makes the model worse, by orders of magnitude around <span class="math">n = 60</span>. Every new point pushes <span class="math">n</span> closer to <span class="math">p</span>, back into the range where the model can barely fit the data. After about 120 points, more data starts helping again.</p>
+</section>
+
+<hr class="sep">
+<section id="s3" class="col">
+  <h2 class="sh"><span class="big">03</span><span>Training longer</span></h2>
+  <p>This uses the same curve-fitting model with 40 points and 40 features, but now it is trained step by step with gradient descent. Press start and watch the curve change. Stop when you think it is closest to the true curve, and you keep the model from that moment.</p>
+</section>
+<div class="wide"><figure>
+  <div class="widget" id="wgame">
+    <div class="gamebig"><div><small>step</small><b id="gstep">0</b></div><div><small>train error</small><b id="gtrain">–</b></div><div><small>test error</small><b id="gtest">–</b></div></div>
+    <div class="two">
+      <div class="cv"><p class="ttl">The model right now</p><canvas id="gfit"></canvas></div>
+      <div class="cv"><p class="ttl">Errors so far</p><canvas id="gcv"></canvas><div class="tip" id="gtip"></div>
+        <div class="legend"><span><i style="background:var(--test)"></i>test</span><span><i class="dash" style="border-color:var(--train)"></i>train</span></div></div>
+    </div>
+    <div class="gamebar"><button class="btn primary" id="gbtn">Start training</button></div>
+    <div id="gscore"></div>
+  </div>
+  <figcaption><b>Fig. 3</b> Train error is the distance to the noisy points, test error the distance to the true curve.</figcaption>
+</figure></div>
+<section class="col">
+  <p>Train error goes down the whole time, so it never warns you. The dashed noise level is more useful. The training points are on average that far from the true curve, so once train error falls below it, the model has to be bending toward the noise.</p>
+  <p>So why does more training make the model worse? Any curve this model can draw is a weighted sum of 40 basic shapes, and the shapes depend on where the training points are. Shape 1 is the broadest one and moves all the points together. Later shapes get more jagged and push neighbouring points in opposite directions.</p>
+  <p>Gradient descent increases all 40 weights at the same time, but not at the same speed. A shape that moves many points has a large gradient, so its weight is learned within the first few thousand steps. These are the <strong>fast shapes</strong>. A shape that only moves one or two points has a tiny gradient and takes millions of steps. These are the <strong>slow shapes</strong>.</p>
+  <figure class="card"><p class="formula">fraction of shape k learned after t steps = 1 − (1 − η·λ<sub>k</sub>)<sup>t</sup></p><canvas id="cardB"></canvas>
+    <figcaption>λ<sub>k</sub> is large when shape k moves many points at once, and then the fraction reaches 1 early. When λ<sub>k</sub> is small, it takes millions of steps.</figcaption></figure>
+</section>
+<div class="wide"><figure>
+  <div class="widget" id="w3b">
+    <div class="controls">
+      <button class="btn" id="sbplay">▶ Play</button>
+      <div class="ctrl"><label for="sbt">training steps</label><span class="slwrap"><input id="sbt" type="range" min="0" max="800" value="250"><i id="sbmark" title="where you stopped"></i></span><output id="sbt-o"></output></div>
+      <div class="ctrl" style="flex:0 1 260px"><label for="sbp">features p</label><input id="sbp" type="range" min="0" max="1" step="1" value="0"><output id="sbp-o"></output></div>
+    </div>
+    <p class="banner" id="sbnote"></p>
+    <div class="two">
+      <div class="cv"><p class="ttl">Fast part, against the true curve</p><canvas id="sbfast"></canvas></div>
+      <div class="cv"><p class="ttl">Slow part, against what the fast part leaves over (each point minus the fast part), zoomed in 5×</p><canvas id="sbslow"></canvas></div>
+    </div>
+    <p class="ttl" style="margin-top:14px">The model’s curve = weight₁ × shape 1 + weight₂ × shape 2 + … + weight₄₀ × shape 40. Eight of the 40 shapes are shown, and the gold bar is how far each weight has been learned.</p>
+    <div class="tiles" id="sbtiles"></div>
+    <div class="read" id="sbread"></div>
+  </div>
+  <figcaption><b>Fig. 3b</b> The model’s curve is the fast part plus the slow part. Orange dots are the training points in the top panel and the leftovers in the bottom one.</figcaption>
+</figure></div>
+<section class="col">
+  <p>The fast part matches the true curve after a few thousand steps. The true curve is made almost entirely of broad shapes, so at that point the model has already learned most of what generalizes. The slow part is not trying to match the true curve at all. It fits what is left in each point after the fast part, and that is the noise.</p>
+  <p>This is why train error keeps going down. But to push two nearby points apart, a slow shape has to swing a lot in between them. Test error measures the distance to the true curve everywhere, including between the points, so it blows up.</p>
+  <p>Stopping early means the slow shapes never get added, so an early-stopped model acts like a smaller model. With 400 features, 39 of the 40 shapes are fast, and in this example none of them swings far from the points, so long training does not hurt much.</p>
+</section>
+
+<hr class="sep">
+<section id="s4" class="col">
+  <h2 class="sh"><span class="big">04</span><span>Why p = n is the worst place</span></h2>
+  <p>Think of a model with only three weights. If it has to fit one training point exactly, the weights that do so form a plane in weight space.</p>
+</section>
+<div class="wide"><figure>
+  <div class="widget" id="w4a">
+    <div class="controls">
+      <button class="btn" id="plplay">▶ Play</button><div class="ctrl"><label for="pln">training points</label><input id="pln" type="range" min="1" max="4" step="1" value="1"><output id="pln-o">1</output></div>
+      <div class="ctrl"><label for="ple">label noise</label><input id="ple" type="range" min="0" max="0.3" step="0.005" value="0.15"><output id="ple-o"></output></div>
+    </div>
+    <div class="surf" id="planes3d" style="height:420px"><span class="hint">drag to rotate</span></div>
+    <div class="read" id="plread"></div>
+  </div>
+  <figcaption><b>Fig. 4a</b> Each coloured plane holds the weights that fit one training point, and the white dot is where gradient descent ends.</figcaption>
+</figure></div>
+<section class="col">
+  <p>With one or two points, the planes meet in a plane or a line, so many weights fit and gradient descent from zero stops at the one closest to the origin. With three points, they meet at a single spot. If the planes are almost parallel, that spot is far away, and a small amount of noise moves it a lot. The result is large weights and a wild curve. With four points no weights fit exactly, and least squares ends up somewhere in between.</p>
+  <figure class="card"><p class="formula">error in the weights ≈ noise in the labels ÷ σ<sub>min</sub></p><canvas id="cardC"></canvas>
+    <figcaption>The same idea with two weights. Each line holds the weights that fit one point, and the white dot is where they meet. The gold line is moved by the same amount of noise on both sides. σ<sub>min</sub> is small when the lines are almost parallel.</figcaption></figure>
+  <p>Nakkiran et al. (2019) call the largest number of samples a training procedure can fit almost exactly its <strong>effective model complexity</strong>, and test error peaks when this number is close to <span class="math">n</span>.</p>
+</section>
+
+<hr class="sep">
+<section id="s5" class="col">
+  <h2 class="sh"><span class="big">05</span><span>On real data</span></h2>
+  <p>The same experiments were repeated on 1,797 handwritten digits (8×8 pixels) with a two-layer network of 64 inputs, <span class="math">p</span> ReLU units with random frozen weights, and an output layer trained on 400 images. Test error is measured on 797 held-out digits.</p>
+</section>
+<div class="wide"><figure>
+  <div class="widget" id="w5">
+    <div class="controls">
+      <button class="btn" id="rplay">▶ Play</button><div class="ctrl"><label for="rp">hidden units p</label><input id="rp" type="range" min="0" max="1000" value="0"><output id="rp-o">10</output></div>
+      <div class="ctrl"><label for="rnoise">label noise</label><input id="rnoise" type="range" min="0" max="3" step="1" value="0"><output id="rnoise-o">0%</output></div>
+    </div>
+    <div class="gridwrap"><canvas id="rgrid" role="img" aria-label="Test digits; misclassified ones in pink"></canvas></div>
+    <div class="legend"><span><i class="dot" style="background:var(--ink2)"></i>classified correctly</span><span><i class="dot" style="background:var(--pink)"></i>misclassified</span></div>
+    <div class="cv" style="margin-top:14px"><p class="ttl">Error vs width (median of 5 networks)</p><canvas id="rcurve"></canvas><div class="tip" id="rtip"></div></div>
+    <div class="read" id="rread"></div>
+  </div>
+  <figcaption><b>Fig. 5</b> All 797 test digits, as classified by one trained network.</figcaption>
+</figure></div>
+<section class="col">
+  <p>Drag through 400 units and most of the grid turns pink. With 20% wrong labels, the second descent stops at 18%, which is higher than the first valley at 11%.</p>
+</section>
+
+<hr class="sep">
+<section id="s6" class="col">
+  <h2 class="sh"><span class="big">06</span><span>Conclusion</span></h2>
+  <p>The assumptions in the introduction, that bigger models generalize better, that more data prevents overfitting and that longer training finds a better solution, are not wrong. But they all break in the same situation, which is when a model can only just fit its training set. A bigger model, more data and longer training all change how close the model is to that point. Depending on where the model starts, each of them can help or hurt.</p>
+</section>
+<section class="col">
+  <p>So when a change makes a model worse, check whether it pushed the model to that point. The models here are simple, and in fully trained networks the threshold is less sharp.</p>
+</section>
+
+<hr class="sep">
+<section class="col refs" id="refs">
+  <h2 class="refh">References</h2>
+  <ol>
+    <li>Belkin, Hsu, Ma, Mandal (2019). Reconciling modern machine-learning practice and the classical bias–variance trade-off. <em>PNAS</em> 116(32).</li>
+    <li>Nakkiran, Kaplun, Bansal, Yang, Barak, Sutskever (2019). Deep double descent: where bigger models and more data hurt. <a href="https://arxiv.org/abs/1912.02292">arXiv:1912.02292</a>.</li>
+    <li>Digits data: UCI Optical Recognition of Handwritten Digits, via scikit-learn <code>load_digits</code>.</li>
+  </ol>
+</section>
+</main>
+</div>
+
+<script src="../../assets/three.min.js?v=19"></script>
+<script src="../../assets/data-real.js?v=19"></script>
+<script src="../../assets/post.js?v=19"></script>
+</body>
+</html>
