@@ -4,7 +4,7 @@ A static site (HTML, CSS, JavaScript). No build step and no Jekyll. three.js is 
 
 ```
 index.html                      blog home
-posts/double-descent/index.html the post
+posts/generalization/index.html  the post
 assets/style.css                styles
 assets/post.js                  all interactive figures; model math runs in the browser
 assets/three.min.js             three.js r149 (MIT), for the 3D surfaces
@@ -21,13 +21,13 @@ tools/wordcount.py              word count of the post excluding references
    ```bash
    git init
    git add .
-   git commit -m "Double descent post"
+   git commit -m "Generalization post"
    git branch -M main
    git remote add origin https://github.com/<username>/<username>.github.io.git
    git push -u origin main
    ```
 3. Repository **Settings → Pages**: Source = *Deploy from a branch*, Branch = `main`, folder `/ (root)`. Save.
-4. After a minute or two the post is at `https://<username>.github.io/posts/double-descent/`.
+4. After a minute or two the post is at `https://<username>.github.io/posts/generalization/`.
 
 Local preview: `python3 -m http.server 8000`, then open http://localhost:8000.
 

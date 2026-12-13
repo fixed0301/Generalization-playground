@@ -1,4 +1,4 @@
-/* Interactive figures for the double descent post. All model math runs here; the two 3D
+/* Interactive figures for the generalization post. All model math runs here; the two 3D
    surfaces read data precomputed by tools/precompute.py with the same model definitions. */
 {
 'use strict';
