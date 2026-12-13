@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@600;700&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=19">
+<link rel="stylesheet" href="../../assets/style.css?v=21">
 </head>
 <body>
 
@@ -62,7 +62,7 @@
     <div class="controls"><button class="btn" id="w1play">▶ Play</button><div class="ctrl"><label for="w1p">features p</label><input id="w1p" type="range" min="0" max="1000" value="0"><output id="w1p-o">2</output></div></div>
     <div class="two">
       <div class="cv"><p class="ttl">The fit (n = 40)</p><canvas id="w1fit"></canvas>
-        <div class="legend"><span><i style="background:var(--test)"></i>model</span><span><i class="dash" style="border-color:var(--ink3)"></i>true function</span><span><i class="dot" style="background:var(--train)"></i>training points</span></div></div>
+        <div class="legend"><span><i style="background:var(--test)"></i>model</span><span><i class="dash" style="border-color:var(--ink3)"></i>true function</span><span><i style="background:rgba(226,77,139,.5);height:10px"></i>gap = test error</span></div></div>
       <div class="cv"><p class="ttl">Error, drawn as you drag (median of 8 datasets)</p><canvas id="w1err"></canvas><div class="tip" id="w1tip"></div>
         <div class="legend"><span><i style="background:var(--test)"></i>test</span><span><i class="dash" style="border-color:var(--train)"></i>train</span></div></div>
     </div>
@@ -82,8 +82,10 @@
   <div class="widget" id="w2">
     <div class="controls"><button class="btn" id="w2play">▶ Play</button><div class="ctrl"><label for="w2n">samples n</label><input id="w2n" type="range" min="10" max="200" value="10"><output id="w2n-o">10</output></div></div>
     <div class="two">
-      <div class="cv"><p class="ttl">The fit (p = 60)</p><canvas id="w2fit"></canvas></div>
-      <div class="cv"><p class="ttl">Test error so far (median of 6 datasets)</p><canvas id="w2err"></canvas><div class="tip" id="w2tip"></div></div>
+      <div class="cv"><p class="ttl">The fit (p = 60)</p><canvas id="w2fit"></canvas>
+        <div class="legend"><span><i class="dot" style="background:var(--train)"></i>training points</span><span><i class="dot" style="background:var(--gold)"></i>new points</span></div></div>
+      <div class="cv"><p class="ttl">Test error so far (median of 6 datasets)</p><canvas id="w2err"></canvas><div class="tip" id="w2tip"></div>
+        <div class="legend"><span><i style="background:var(--slow)"></i>the new points helped</span><span><i style="background:var(--pink)"></i>the new points made it worse</span></div></div>
     </div>
     <div class="read" id="w2read"></div>
   </div>
@@ -105,7 +107,7 @@
       <div class="cv"><p class="ttl">Errors so far</p><canvas id="gcv"></canvas><div class="tip" id="gtip"></div>
         <div class="legend"><span><i style="background:var(--test)"></i>test</span><span><i class="dash" style="border-color:var(--train)"></i>train</span></div></div>
     </div>
-    <div class="gamebar"><button class="btn primary" id="gbtn">Start training</button></div>
+    <div class="gamebar"><button class="btn bigbtn go" id="gbtn">▶  Start training</button><span id="ghint">Press start. The training will run by itself until you stop it.</span></div>
     <div id="gscore"></div>
   </div>
   <figcaption><b>Fig. 3</b> Train error is the distance to the noisy points, test error the distance to the true curve.</figcaption>
@@ -207,8 +209,8 @@
 </main>
 </div>
 
-<script src="../../assets/three.min.js?v=19"></script>
-<script src="../../assets/data-real.js?v=19"></script>
-<script src="../../assets/post.js?v=19"></script>
+<script src="../../assets/three.min.js?v=21"></script>
+<script src="../../assets/data-real.js?v=21"></script>
+<script src="../../assets/post.js?v=21"></script>
 </body>
 </html>

@@ -75,7 +75,8 @@ class Chart {
     (cfg.vlines || []).forEach(v => { const x = X(v.x); g.strokeStyle = v.color; g.lineWidth = v.width || 1; g.setLineDash(v.dash ? [4, 4] : []); g.beginPath(); g.moveTo(x, m.t); g.lineTo(x, h - m.b); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
       if(v.label){ g.fillStyle = v.color; g.textAlign = v.right ? 'right' : 'left'; g.textBaseline = 'top'; g.fillText(v.label, x + (v.right ? -5 : 5), m.t + 2); } });
     g.save(); g.beginPath(); g.rect(m.l, m.t - 4, w - m.l - m.r, h - m.t - m.b + 8); g.clip();
-    cfg.series.forEach(s => { g.strokeStyle = s.color; g.lineWidth = s.width || 2; g.setLineDash(s.dash ? [5, 4] : []); g.lineJoin = 'round'; g.beginPath(); let on = false, px = null;
+    cfg.series.forEach(s => { if(s.segColor){ g.lineWidth = s.width || 2.5; g.lineCap = 'round'; for(let k = 1; k < s.pts.length; k++){ const [x0, y0] = s.pts[k - 1], [x1, y1] = s.pts[k]; if(s.gap && x1 - x0 > s.gap) continue; g.strokeStyle = s.segColor(y0, y1); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); } return; }
+      g.strokeStyle = s.color; g.lineWidth = s.width || 2; g.setLineDash(s.dash ? [5, 4] : []); g.lineJoin = 'round'; g.beginPath(); let on = false, px = null;
       s.pts.forEach(([x, y]) => { if(!isFinite(y) || (px !== null && s.gap && x - px > s.gap)){ on = false; } const X1 = X(x), Y1 = Y(y); if(isFinite(y)){ on ? g.lineTo(X1, Y1) : g.moveTo(X1, Y1); on = true; } px = x; });
       g.stroke(); g.setLineDash([]); });
     g.restore();
@@ -94,18 +95,28 @@ class Chart {
   }
 }
 
-function drawFit(cv, h, xs, ys, pred, fresh){
+function drawFit(cv, h, xs, ys, pred, opt){
+  opt = typeof opt === 'object' && opt ? opt : {};
   const { g, w } = canvasCtx(cv, h), m = { l: 30, r: 8, t: 8, b: 22 };
-  const X = x => m.l + x * (w - m.l - m.r), Y = v => h - m.b - (v + 3.2) / 6.4 * (h - m.t - m.b);
+  const X = x => m.l + x * (w - m.l - m.r), Y = v => h - m.b - (Math.max(-60, Math.min(60, v)) + 3.2) / 6.4 * (h - m.t - m.b);
   g.font = '11px Inter,system-ui,sans-serif'; g.strokeStyle = C.grid; g.fillStyle = C.ink3; g.textAlign = 'right'; g.textBaseline = 'middle';
   [-3, -2, -1, 0, 1, 2, 3].forEach(v => { g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(w - m.r, Y(v)); g.stroke(); if(v % 3 === 0) g.fillText(v, m.l - 5, Y(v)); });
   g.textAlign = 'center'; g.textBaseline = 'top'; [0, .5, 1].forEach(v => g.fillText(v, X(v), h - m.b + 5));
   g.save(); g.beginPath(); g.rect(m.l, m.t, w - m.l - m.r, h - m.t - m.b); g.clip();
+  if(pred && opt.shade){ // the gap between the model and the true curve is the test error
+    g.fillStyle = 'rgba(226,77,139,0.22)'; g.beginPath();
+    for(let i = 0; i <= NT; i++){ const v = Y(pred[i % NT]); i ? g.lineTo(X(i / NT), v) : g.moveTo(X(0), v); }
+    for(let i = NT; i >= 0; i--) g.lineTo(X(i / NT), Y(YT[i % NT]));
+    g.closePath(); g.fill();
+  }
   g.strokeStyle = C.ink3; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); for(let i = 0; i <= NT; i++){ const yv = YT[i % NT]; i ? g.lineTo(X(i / NT), Y(yv)) : g.moveTo(X(0), Y(yv)); } g.stroke(); g.setLineDash([]);
-  if(pred){ g.strokeStyle = C.test; g.lineWidth = 2; g.beginPath(); for(let i = 0; i <= NT; i++){ const v = Y(Math.max(-60, Math.min(60, pred[i % NT]))); i ? g.lineTo(X(i / NT), v) : g.moveTo(X(0), v); } g.stroke(); }
-  g.fillStyle = C.train; g.strokeStyle = C.panel; g.lineWidth = 2;
-  for(let i = 0; i < xs.length; i++){ g.beginPath(); g.arc(X(xs[i]), Y(ys[i]), 4, 0, 7); g.fill(); g.stroke(); }
-  if(fresh){ g.strokeStyle = C.train; g.lineWidth = 2; for(let i = Math.max(0, xs.length - fresh); i < xs.length; i++){ g.beginPath(); g.arc(X(xs[i]), Y(ys[i]), 10, 0, 7); g.stroke(); } }
+  if(pred){ g.strokeStyle = C.test; g.lineWidth = 2.2; g.shadowColor = 'rgba(51,140,237,0.6)'; g.shadowBlur = opt.shade ? 8 : 0; g.beginPath(); for(let i = 0; i <= NT; i++){ const v = Y(pred[i % NT]); i ? g.lineTo(X(i / NT), v) : g.moveTo(X(0), v); } g.stroke(); g.shadowBlur = 0; }
+  g.strokeStyle = C.panel; g.lineWidth = 2;
+  for(let i = 0; i < xs.length; i++){
+    const age = opt.age ? opt.age[i] : 1, col = opt.colors ? opt.colors[i] : C.train;
+    if(age < 1){ g.strokeStyle = col; g.globalAlpha = 1 - age; g.lineWidth = 2; g.beginPath(); g.arc(X(xs[i]), Y(ys[i]), 5 + 7 * age, 0, 7); g.stroke(); g.globalAlpha = 1; g.strokeStyle = C.panel; }
+    g.fillStyle = col; g.beginPath(); g.arc(X(xs[i]), Y(ys[i]), age < 1 ? 4 + 3 * (1 - age) : 4, 0, 7); g.fill(); g.stroke();
+  }
   g.restore();
 }
 
@@ -152,7 +163,7 @@ function exp1(){
   function update(){
     const p = sliderToP(+sl.value, 2, PMAX); document.getElementById('w1p-o').textContent = p;
     if(last === null) seen[p] = 1; else for(let q = Math.min(last, p); q <= Math.max(last, p); q++) seen[q] = 1; last = p;
-    drawFit(cvF, 280, r0.s.x, r0.y, pred0[p]);
+    drawFit(cvF, 280, r0.s.x, r0.y, pred0[p], { shade: true });
     const tp = [], rp = []; for(let q = 2; q <= PMAX; q++) if(seen[q]){ tp.push([q, test[q]]); rp.push([q, Math.max(train[q], 1e-4)]); }
     chart.set({ xlog: true, ylog: true, xlim: [2, PMAX], ylim: [1e-3, 1e6], xticks: [2, 5, 10, 20, 40, 100, 200, 600], xlabel: 'features p', ylabel: 'MSE', xname: 'p',
       series: [{ name: 'test error', color: C.test, pts: tp, gap: 1.5 }, { name: 'train error', color: C.train, dash: true, pts: rp }],
@@ -188,14 +199,18 @@ function exp2(){
     runs.push({ te, s, y });
   }
   for(let n = 10; n <= NMAX; n++) test[n] = median(runs.map(r => r.te[n]));
-  const r0 = runs[0]; let last = null, prevN = null;
+  const r0 = runs[0]; let last = null, prevN = null, curN = 10, raf2 = null; const born = new Float64Array(NMAX + 1).fill(-1e9);
+  const colOf = i => i < 10 ? C.train : C.gold;   // the first 10 points in orange, every point added after them in yellow
+  function drawPts(){ const now = performance.now(), n = curN, age = Array.from({ length: n }, (_, i) => Math.min(1, (now - born[i]) / 450));
+    drawFit(document.getElementById('w2fit'), 280, r0.s.x.slice(0, n), r0.y.slice(0, n), pred0[n], { colors: Array.from({ length: n }, (_, i) => colOf(i)), age });
+    if(age.some(a => a < 1)){ if(!raf2) raf2 = requestAnimationFrame(() => { raf2 = null; drawPts(); }); } }
   function update(){
-    const n = +sl.value; document.getElementById('w2n-o').textContent = n;
+    const n = +sl.value; curN = n; document.getElementById('w2n-o').textContent = n;
     if(last === null) seen[n] = 1; else for(let q = Math.min(last, n); q <= Math.max(last, n); q++) seen[q] = 1; last = n;
-    drawFit(document.getElementById('w2fit'), 280, r0.s.x.slice(0, n), r0.y.slice(0, n), pred0[n], prevN !== null && n > prevN ? Math.min(3, n - prevN) : 0); prevN = n;
+    const now = performance.now(); if(prevN !== null && n > prevN) for(let q = prevN; q < n; q++) born[q] = now; prevN = n; drawPts();
     const pts = []; for(let q = 10; q <= NMAX; q++) if(seen[q]) pts.push([q, test[q]]);
     chart.set({ xlog: false, ylog: true, xlim: [10, NMAX], ylim: [1e-2, 1e6], xticks: [10, 60, 100, 150, 200], xlabel: 'samples n', ylabel: 'test MSE', xname: 'n',
-      series: [{ name: 'test error', color: C.slow, pts, gap: 1.5 }], vlines: [{ x: P, color: C.mark, dash: true, label: 'n = p' }, { x: n, color: '#dfe5ec', width: 1.5 }] });
+      series: [{ name: 'test error', color: C.slow, pts, gap: 1.5, width: 3, segColor: (a, b) => b > a ? C.mark : C.slow }], vlines: [{ x: P, color: C.mark, dash: true, label: 'n = p' }, { x: n, color: '#dfe5ec', width: 1.5 }] });
     document.getElementById('w2read').innerHTML = `<span>n = <b>${n}</b>, p = <b>${P}</b></span><span>test error <b>${fmt(test[n])}</b></span>` + (seen[20] && seen[60] ? `<span>n = 20: <b>${fmt(test[20])}</b> · n = 60: <b>${fmt(test[60])}</b>${seen[200] ? ` · n = 200: <b>${fmt(test[200])}</b>` : ''}</span>` : '');
   }
   sl.addEventListener('input', update); window.addEventListener('resize', update); update();
@@ -256,16 +271,16 @@ function stopGame(){
     $('gscore').innerHTML = `<div class="score"><b>${score}</b><span>/ 100 &nbsp;·&nbsp; best possible ÷ yours</span></div>
       <div class="cbars">${bar('best possible', best, 'best')}${bar('you', mine, 'you')}${bar('to the end', end, 'end')}</div>
       <p>${why} <a href="#w3b">See the model you kept, taken apart, below.</a></p>`;
-    $('gscore').style.display = ''; $('gbtn').textContent = 'Play again'; $('gbtn').style.display = '';
+    $('gscore').style.display = ''; $('gbtn').textContent = '↺  Play again'; $('gbtn').className = 'btn bigbtn again'; $('gbtn').style.display = '';
     if(window.__showToy) window.__showToy(stopI);
   }
   function reveal(){ const step = () => { i = Math.min(M - 1, i + 14); draw(); if(i < M - 1) raf = requestAnimationFrame(step); else verdict(); }; raf = requestAnimationFrame(step); }
   function run(){ let t0 = null; const i0 = i; const step = now => { if(state !== 'running') return; if(t0 === null) t0 = now; i = Math.max(0, Math.min(M - 1, i0 + (now - t0) / 1000 * 60)); draw();
-    if(i >= M - 1){ stopI = M - 1; state = 'done'; draw(); verdict(); } else raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); }
+    if(i >= M - 1){ stopI = M - 1; state = 'done'; $('ghint').textContent = ''; draw(); verdict(); } else raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); }
   $('gbtn').addEventListener('click', () => {
-    if(state === 'ready'){ state = 'running'; $('gbtn').textContent = 'Stop and keep this model'; run(); }
-    else if(state === 'running'){ cancelAnimationFrame(raf); state = 'done'; stopI = Math.floor(i); $('gbtn').style.display = 'none'; reveal(); }
-    else { cancelAnimationFrame(raf); state = 'ready'; i = 0; stopI = null; $('gscore').style.display = 'none'; $('gbtn').textContent = 'Start training'; draw(); }
+    if(state === 'ready'){ state = 'running'; $('gbtn').textContent = '■  Stop here'; $('gbtn').className = 'btn bigbtn stop'; $('ghint').textContent = 'Training… press Stop when the blue curve looks closest to the dashed one.'; run(); }
+    else if(state === 'running'){ cancelAnimationFrame(raf); state = 'done'; stopI = Math.floor(i); $('gbtn').style.display = 'none'; $('ghint').textContent = ''; reveal(); }
+    else { cancelAnimationFrame(raf); state = 'ready'; i = 0; stopI = null; $('gscore').style.display = 'none'; $('gbtn').textContent = '▶  Start training'; $('gbtn').className = 'btn bigbtn go'; $('ghint').textContent = 'Press start. The training will run by itself until you stop it.'; draw(); }
   });
   window.addEventListener('resize', draw);
   $('gscore').style.display = 'none'; draw();
@@ -392,13 +407,12 @@ function planesFig(){
 }
 
 /* ---------- small looping concept animations ---------- */
-function loopCanvas(cv, h, paint){ // runs paint(g, w, h, seconds) only while visible; one still frame under reduced motion
-  if(!cv) return; const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let vis = false, raf = null, t0 = null;
-  const frame = now => { raf = null; if(t0 === null) t0 = now; const { g, w } = canvasCtx(cv, h); paint(g, w, h, still ? 2.5 : (now - t0) / 1000); if(vis && !still) raf = requestAnimationFrame(frame); };
-  const kick = () => { if(!raf) raf = requestAnimationFrame(frame); };
-  if('IntersectionObserver' in window) new IntersectionObserver(es => { vis = es[0].isIntersecting; if(vis) kick(); }).observe(cv); else { vis = true; kick(); }
-  window.addEventListener('resize', kick);
+function loopCanvas(cv, h, paint){ // repeats forever; draws only while the canvas is on screen
+  if(!cv) return; let t0 = null;
+  const frame = now => { if(t0 === null) t0 = now; const r = cv.getBoundingClientRect();
+    if(r.bottom > 0 && r.top < (window.innerHeight || 800) && r.width > 0){ const { g, w } = canvasCtx(cv, h); paint(g, w, h, (now - t0) / 1000); }
+    requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
 }
 const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
 function cards(){
